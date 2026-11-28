@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YESQR kamera denemesi</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #111; color: #eee; }
+  button { font-size: 20px; padding: 14px 20px; width: 100%; border-radius: 10px; border: 0; }
+  video { width: 100%; margin-top: 12px; border-radius: 10px; background: #000; }
+  #sonuc { margin-top: 12px; font-size: 22px; padding: 16px; border-radius: 10px; background: #333; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Kamera + QR denemesi</h1>
+<button id="basla">Başla</button>
+<video id="video" playsinline muted autoplay></video>
+<canvas id="tuval" hidden></canvas>
+<div id="sonuc">Henüz okunmadı</div>
+<script src="vendor/jsQR.js"></script>
+<script>
+  const video = document.getElementById('video');
+  const tuval = document.getElementById('tuval');
+  const ctx = tuval.getContext('2d', { willReadFrequently: true });
+  const sonuc = document.getElementById('sonuc');
+  document.getElementById('basla').onclick = async () => {
+    try {
+      const akis = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      video.srcObject = akis;
+      await video.play();
+      setInterval(() => {
+        if (video.readyState < 2) return;
+        tuval.width = video.videoWidth; tuval.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        const kod = jsQR(ctx.getImageData(0, 0, tuval.width, tuval.height).data, tuval.width, tuval.height,
+          { inversionAttempts: 'dontInvert' });
+        if (kod) { sonuc.textContent = 'Okundu: ' + kod.data + ' (' + new Date().toLocaleTimeString('tr-TR') + ')'; sonuc.style.background = '#1f7a3a'; }
+      }, 150);
+    } catch (h) {
+      sonuc.textContent = 'Kamera açılamadı: ' + h.name + ' — ' + h.message;
+      sonuc.style.background = '#8a1c1c';
+    }
+  };
+</script>
+</body>
+</html>
