@@ -1,0 +1,89 @@
+// Kapı sayfasının saf mantığı. Tarayıcıda window.Cekirdek, Node'da module.exports.
+(function (kok) {
+  'use strict';
+
+  var KOD_DESENI = /^YESQR-([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10})$/;
+
+  /** QR metninden bilet kodunu çıkarır; bizim biletimiz değilse null. */
+  function kodAyikla(metin) {
+    if (typeof metin !== 'string') return null;
+    var m = KOD_DESENI.exec(metin.trim());
+    return m ? m[1] : null;
+  }
+
+  /** Karşılaştırma anahtarı: Türkçe küçük harf, aksansız, tek boşluk (qr_olustur.py:ad_anahtari ile aynı). */
+  function adAnahtari(ad) {
+    return String(ad || '')
+      .replace(/I/g, 'ı').replace(/İ/g, 'i').toLowerCase()
+      .replace(/̇/g, '')
+      .replace(/[çğıöşü]/g, function (c) { return { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c]; })
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  /** İsimde sorgudaki her kelimeyi içeren kişiler (liste sırasıyla, en fazla limit). */
+  function adAra(liste, sorgu, limit) {
+    var kelimeler = adAnahtari(sorgu).split(' ').filter(Boolean);
+    if (!kelimeler.length) return [];
+    var sonuc = [];
+    for (var i = 0; i < liste.length && sonuc.length < (limit || 8); i++) {
+      var anahtar = adAnahtari(liste[i].ad);
+      if (kelimeler.every(function (k) { return anahtar.indexOf(k) >= 0; })) sonuc.push(liste[i]);
+    }
+    return sonuc;
+  }
+
+  /** İnternet beklemeden telefondaki listeye göre anlık sonuç. */
+  function yerelDegerlendir(kod, oturumId, katilimciByKod, yerelGirisler) {
+    var kisi = kod ? katilimciByKod[kod] : null;
+    if (!kisi) return { renk: 'kirmizi', ad: '', oncekiZaman: null };
+    for (var i = 0; i < yerelGirisler.length; i++) {
+      var g = yerelGirisler[i];
+      if (g.kod === kod && g.oturumId === oturumId && !g.geriAlindi) {
+        return { renk: 'sari', ad: kisi.ad, oncekiZaman: g.zaman };
+      }
+    }
+    return { renk: 'yesil', ad: kisi.ad, oncekiZaman: null };
+  }
+
+  /** Kamera aynı QR'ı her karede görür; kod görüş alanından çıkıp pencere kadar görünmedikçe tekrar geçmez. */
+  function TekrarFiltresi(pencereMs) {
+    this.pencereMs = pencereMs || 4000;
+    this.sonGorulme = {};
+  }
+  TekrarFiltresi.prototype.gecsinMi = function (kod, simdiMs) {
+    var son = this.sonGorulme[kod];
+    this.sonGorulme[kod] = simdiMs;
+    return son === undefined || simdiMs - son > this.pencereMs;
+  };
+
+  /** Sunucuya gönderilmeyi bekleyen okutmalar; her değişiklikte depoya (localStorage) yazılır. */
+  function Kuyruk(depo, anahtar) {
+    this.depo = depo;
+    this.anahtar = anahtar || 'yesqr_kuyruk';
+    var ham = depo.getItem(this.anahtar);
+    try { this.liste = ham ? JSON.parse(ham) : []; } catch (e) { this.liste = []; }
+    if (!Array.isArray(this.liste)) this.liste = [];
+  }
+  Kuyruk.prototype._yaz = function () { this.depo.setItem(this.anahtar, JSON.stringify(this.liste)); };
+  Kuyruk.prototype.ekle = function (okutma) { this.liste.push(okutma); this._yaz(); };
+  Kuyruk.prototype.bekleyenler = function (max) { return this.liste.slice(0, max || 50); };
+  Kuyruk.prototype.boyut = function () { return this.liste.length; };
+  Kuyruk.prototype.onayla = function (okutmaIdler) {
+    this.liste = this.liste.filter(function (o) { return okutmaIdler.indexOf(o.okutmaId) < 0; });
+    this._yaz();
+  };
+  Kuyruk.prototype.geriAl = function (okutmaId) {
+    var onceki = this.liste.length;
+    this.liste = this.liste.filter(function (o) { return o.okutmaId !== okutmaId; });
+    if (this.liste.length === onceki) return 'sunucuya_gonderilmis';
+    this._yaz();
+    return 'kuyruktan_silindi';
+  };
+
+  var Cekirdek = {
+    kodAyikla: kodAyikla, adAnahtari: adAnahtari, adAra: adAra, yerelDegerlendir: yerelDegerlendir,
+    TekrarFiltresi: TekrarFiltresi, Kuyruk: Kuyruk,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Cekirdek;
+  else kok.Cekirdek = Cekirdek;
+})(this);
