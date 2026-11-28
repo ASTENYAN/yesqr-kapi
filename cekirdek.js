@@ -80,9 +80,28 @@
     return 'kuyruktan_silindi';
   };
 
+  /** ISO zaman -> "SS:DD" (İstanbul saati); geçersizse ''. */
+  function saatMetni(iso) {
+    var t = iso ? new Date(iso) : null;
+    if (!t || isNaN(t.getTime())) return '';
+    return new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }).format(t);
+  }
+
+  /** Okutma kimliği: crypto.randomUUID yoksa (eski Safari) getRandomValues ile UUID v4. */
+  function rastgeleId() {
+    var c = typeof crypto !== 'undefined' ? crypto : null;
+    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    var b = new Uint8Array(16);
+    if (c && c.getRandomValues) c.getRandomValues(b);
+    else for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
   var Cekirdek = {
     kodAyikla: kodAyikla, adAnahtari: adAnahtari, adAra: adAra, yerelDegerlendir: yerelDegerlendir,
-    TekrarFiltresi: TekrarFiltresi, Kuyruk: Kuyruk,
+    TekrarFiltresi: TekrarFiltresi, Kuyruk: Kuyruk, saatMetni: saatMetni, rastgeleId: rastgeleId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Cekirdek;
   else kok.Cekirdek = Cekirdek;

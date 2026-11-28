@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213D">
+<meta name="robots" content="noindex">
+<title>YES+ Kapı</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+<!-- Giriş -->
+<main id="girisEkrani" class="ekran" hidden>
+  <h1 class="baslik">YES+ kapı girişi</h1>
+  <p class="aciklama">Görevli PIN'ini ve adınızı girin. Liste telefona indirilir, internet koparsa da okutmaya devam edebilirsiniz.</p>
+  <form id="girisFormu" class="form" autocomplete="off">
+    <label>PIN<input id="pin" type="password" required minlength="6" autocomplete="off"></label>
+    <label>Adınız<input id="gorevli" type="text" required maxlength="40" autocomplete="name"></label>
+    <button id="girisBtn" class="btn btn-ana" type="submit">Giriş yap</button>
+    <p id="girisHata" class="hata" role="alert"></p>
+  </form>
+</main>
+
+<!-- Okutma -->
+<main id="anaEkran" class="ekran" hidden>
+  <header class="durum">
+    <span id="baglanti" class="baglanti">Bağlantı kontrol ediliyor</span>
+    <span id="bekleyen" class="bekleyen"></span>
+    <button id="cikisBtn" class="btn-metin" type="button">Çıkış</button>
+  </header>
+
+  <label class="oturum" id="oturumKutusu">
+    <span class="oturum-etiket">Oturum</span>
+    <select id="oturumSec" aria-label="Oturum"></select>
+  </label>
+
+  <section class="kamera" id="kameraKutusu">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="tuval" hidden></canvas>
+    <button id="kameraBtn" class="btn btn-ana kamera-btn" type="button">Kamerayı başlat</button>
+    <p id="kameraHata" class="hata kamera-hata" role="alert"></p>
+  </section>
+
+  <button id="geriAlBtn" class="btn btn-ikincil" type="button" disabled>Son okutmayı geri al</button>
+
+  <section class="ara">
+    <label for="araKutusu">Bileti açılmayan biri için isimle ara</label>
+    <input id="araKutusu" type="search" placeholder="Ad veya soyad" autocomplete="off" enterkeyhint="search">
+    <ul id="araSonuc" class="liste"></ul>
+  </section>
+
+  <section class="gecmis">
+    <h2>Bu telefondan son okutmalar</h2>
+    <ul id="gecmis" class="liste gecmis-liste"></ul>
+  </section>
+</main>
+
+<!-- Sonuç -->
+<div id="sonuc" class="sonuc" hidden role="status" aria-live="assertive">
+  <p id="sonucIsaret" class="sonuc-isaret"></p>
+  <p id="sonucAd" class="sonuc-ad"></p>
+  <p id="sonucMetin" class="sonuc-metin"></p>
+</div>
+
+<div id="bildirim" class="bildirim" hidden role="status" aria-live="polite"></div>
+
+<script src="ayar.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script src="cekirdek.js"></script>
+<script src="uygulama.js"></script>
+</body>
+</html>
