@@ -7,12 +7,12 @@
   var SONUC_MS = AYAR.SONUC_MS || 3500;                 // sonuç ekranı dokunulmazsa bu kadar kalır
   var KILIT_MS = AYAR.DOKUNMA_KILIDI_MS === undefined ? 300 : AYAR.DOKUNMA_KILIDI_MS;  // önceki ekranı kapatan dokunuş yenisini kapatmasın
   var CIKIS_MS = 4000;                                  // çıkış için ikinci dokunuş süresi
-  var OZET_MS = AYAR.OZET_MS || 15000;                  // boştayken diğer kapıların girişlerini tazeleme aralığı
+  var OZET_MS = AYAR.OZET_MS || 2500;                   // boştayken diğer kapıların girişlerini tazeleme aralığı
   var depo = window.localStorage;
   var $ = function (id) { return document.getElementById(id); };
 
   var A = { OTURUM: 'yesqr_giris', LISTE: 'yesqr_liste', YEREL: 'yesqr_yerel', SECILI: 'yesqr_secili',
-            GERI: 'yesqr_geri_bekleyen', ICERIDE: 'yesqr_iceride', ESKI_SON: 'yesqr_son' };
+            GERI: 'yesqr_geri_bekleyen', ICERIDE: 'yesqr_iceride', SURUM: 'yesqr_iceride_surum', ESKI_SON: 'yesqr_son' };
 
   function oku(k, varsayilan) { try { var v = JSON.parse(depo.getItem(k)); return v === null ? varsayilan : v; } catch (e) { return varsayilan; } }
   function yaz(k, v) { depo.setItem(k, JSON.stringify(v)); }
@@ -20,7 +20,7 @@
   var kuyruk = new C.Kuyruk(depo);
   var filtre = new C.TekrarFiltresi(2000);
   var durum = { giris: oku(A.OTURUM, null), liste: oku(A.LISTE, null), yerel: oku(A.YEREL, []),
-                byKod: {}, gonderiliyor: false, secili: oku(A.SECILI, ''), ses: null, iceride: oku(A.ICERIDE, {}),
+                byKod: {}, gonderiliyor: false, secili: oku(A.SECILI, ''), ses: null, iceride: oku(A.ICERIDE, {}), surum: oku(A.SURUM, ''),
                 sonucAcilis: 0, gosterilen: null };
 
   // ---------- Sunucu ----------
@@ -40,12 +40,17 @@
     yaz(A.LISTE, durum.liste);
     durum.byKod = {};
     cevap.liste.forEach(function (k) { durum.byKod[k.kod] = k; });
-    if (cevap.iceridekiler) ozetiAl(cevap.iceridekiler);
+    sunucuOzeti(cevap);
     oturumlariDoldur();
   }
 
   // Sunucudaki "içeride olanlar" (tüm kapılar): okutma kararı bununla anında ve doğru verilir.
-  function ozetiAl(ozet) {
+  // Liste yalnızca değiştiğinde gelir; "değişmedi" cevabında (yalnızca sürüm) eldeki liste korunur.
+  function sunucuOzeti(c) {
+    if (c.iceridekiler) ozetiYaz(c.iceridekiler);
+    if (c.surum) { durum.surum = c.surum; yaz(A.SURUM, c.surum); }
+  }
+  function ozetiYaz(ozet) {
     durum.iceride = C.ozetiTemizle(ozet, durum.yerel);
     yaz(A.ICERIDE, durum.iceride);
   }
@@ -53,11 +58,14 @@
   function ozetiYenile() {
     if (!durum.giris || durum.gonderiliyor || kuyruk.boyut() || oku(A.GERI, []).length) return;
     durum.gonderiliyor = true;
-    api({ islem: 'durum', pin: durum.giris.pin }).then(function (c) {
-      if (c.ok) ozetiAl(c.iceridekiler);
+    api({ islem: 'durum', pin: durum.giris.pin, surum: durum.surum }).then(function (c) {
+      if (c.ok) sunucuOzeti(c);
       else if (c.hata === 'PIN') pinGecersiz();
     }).catch(function () { /* çevrimdışı: eldeki özetle devam */ })
-      .finally(function () { durum.gonderiliyor = false; });
+      .finally(function () {
+        durum.gonderiliyor = false;
+        if (kuyruk.boyut()) senkron();  // yenileme sürerken okutulanlar beklemeden gitsin
+      });
   }
 
   function listeyiYenile() {
@@ -69,7 +77,7 @@
   }
 
   function pinGecersiz() {
-    bildir('PIN değişmiş. Tekrar giriş yapın; bekleyen okutmalar silinmedi.');
+    $('girisHata').textContent = 'PIN değişmiş. Yeni PIN ile giriş yapın.';
     durum.giris = null;
     depo.removeItem(A.OTURUM);
     ekranGoster('giris');
@@ -87,7 +95,7 @@
         if (!c.ok) { if (c.hata === 'PIN') pinGecersiz(); return; }
         kuyruk.onayla(paket.map(function (o) { return o.okutmaId; }));
         c.sonuclar.forEach(sunucuSonucu);
-        if (c.iceridekiler) ozetiAl(c.iceridekiler);
+        sunucuOzeti(c);
       })
       : Promise.resolve();
     is.then(function () {
@@ -105,15 +113,12 @@
     if (s.durum === 'Tekrar' && yerel && yerel.renk === 'yesil') {
       yerel.renk = 'sari';
       yaz(A.YEREL, durum.yerel);
-      bildir(s.ad + ' bu oturuma daha önce girmiş; tek giriş sayıldı.');
     } else if (s.durum === 'Geçerli' && yerel && yerel.renk === 'kirmizi') {
       yerel.renk = 'yesil';
       yerel.ad = s.ad;
       yaz(A.YEREL, durum.yerel);
-      bildir(s.ad + ' sonradan kaydolmuş; giriş sayıldı.');
       listeyiYenile();
     } else if (s.durum === 'Geçersiz oturum') {
-      bildir('Bu oturum kaldırılmış. Yeni oturumu seçin.');
       listeyiYenile();
     }
     gecmisiCiz();
@@ -128,7 +133,7 @@
 
   function okut(kod, kaynak) {
     var oturumId = durum.secili;
-    if (!oturumId) { bildir('Önce oturum seçin.'); return oturumEkraniniAc(); }
+    if (!oturumId) return oturumEkraniniAc();
     if (!kod) return sonucGoster('kirmizi', 'Geçersiz bilet', '');
 
     var r = C.yerelDegerlendir(kod, oturumId, durum.byKod, durum.yerel, durum.iceride);
@@ -153,9 +158,8 @@
     if (!g || g.geriAlindi) return;
     g.geriAlindi = true;
     yaz(A.YEREL, durum.yerel);
-    ozetiAl(durum.iceride);  // bu okutma sunucu özetindeyse çıkar (yeniden girebilsin)
+    ozetiYaz(durum.iceride);  // bu okutma sunucu özetindeyse çıkar (yeniden girebilsin)
     if (kuyruk.geriAl(id) === 'sunucuya_gonderilmis') yaz(A.GERI, oku(A.GERI, []).concat([id]));
-    bildir((g.ad || 'Okutma') + ' geri alındı.');
     gecmisiCiz();
     bekleyenGoster();
     senkron();
@@ -290,7 +294,7 @@
     o.start(); o.stop(s.currentTime + (renk === 'yesil' ? 0.12 : 0.35));
   }
 
-  // ---------- Sonuç ve bildirim ----------
+  // ---------- Sonuç ----------
   var sonucZamanlayici = null;
   function sonucGoster(renk, baslik, ad) {
     var k = $('sonuc');
@@ -306,15 +310,6 @@
   function sonucuKapat() {
     clearTimeout(sonucZamanlayici);
     $('sonuc').hidden = true;
-  }
-
-  var bildirimZamanlayici = null;
-  function bildir(metin) {
-    var b = $('bildirim');
-    b.textContent = metin;
-    b.hidden = false;
-    clearTimeout(bildirimZamanlayici);
-    bildirimZamanlayici = setTimeout(function () { b.hidden = true; }, CIKIS_MS);
   }
 
   function baglantiGoster(var_) {
@@ -494,15 +489,25 @@
   });
   document.addEventListener('pointerdown', sesHazirla);  // ses ilk dokunuşla açılır (tarayıcı kuralı)
 
-  var cikisIstegi = 0;
+  // Çıkış: ilk dokunuşta düğme kırmızı onay sorar (açılır uyarı yok), 4 sn içinde ikinci dokunuş çıkar.
+  var cikisZamanlayici = null;
+  function cikisOnayiniKapat() {
+    clearTimeout(cikisZamanlayici);
+    $('cikisBtn').classList.remove('onay');
+    $('cikisBtn').setAttribute('aria-label', 'Çıkış');
+    $('cikisMetin').textContent = '';
+  }
   $('cikisBtn').addEventListener('click', function () {
-    var n = bekleyenSayisi();
-    if (Date.now() - cikisIstegi > CIKIS_MS) {
-      cikisIstegi = Date.now();
-      bildir(n ? n + ' okutma henüz gönderilmedi; çıkarsanız kaybolur. Çıkmak için tekrar dokunun.'
-               : 'Çıkmak için tekrar dokunun.');
+    if (!$('cikisBtn').classList.contains('onay')) {
+      var n = bekleyenSayisi();
+      var metin = n ? n + ' gönderilmedi, çık?' : 'Çıkılsın mı?';
+      $('cikisBtn').classList.add('onay');
+      $('cikisBtn').setAttribute('aria-label', metin);
+      $('cikisMetin').textContent = metin;
+      cikisZamanlayici = setTimeout(cikisOnayiniKapat, CIKIS_MS);
       return;
     }
+    cikisOnayiniKapat();
     Object.keys(A).forEach(function (k) { depo.removeItem(A[k]); });
     depo.removeItem('yesqr_kuyruk');
     location.reload();

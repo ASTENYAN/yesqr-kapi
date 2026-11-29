@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#5A1F8C">
 <meta name="robots" content="noindex">
 <title>YES+ Kapı</title>
-<link rel="stylesheet" href="stil.css?v=7">
+<link rel="stylesheet" href="stil.css?v=8">
 </head>
 <body>
 
@@ -17,7 +17,7 @@
 
 <!-- Giriş -->
 <main id="girisEkrani" class="giris" hidden>
-  <img class="logo logo-buyuk" src="logo.png?v=7" alt="YES+ Yeditepe University Entrepreneurship Summit Plus">
+  <img class="logo logo-buyuk" src="logo.png?v=8" alt="YES+ Yeditepe University Entrepreneurship Summit Plus">
   <form id="girisFormu" class="giris-formu" autocomplete="off">
     <input id="pin" type="password" required minlength="6" placeholder="PIN" aria-label="PIN" autocomplete="off">
     <input id="gorevli" type="text" required maxlength="40" placeholder="Adınız" aria-label="Adınız" autocomplete="name">
@@ -32,11 +32,12 @@
     <button id="menuBtn" class="ikon-btn" type="button" aria-label="Menü" aria-controls="menu" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
-    <img class="logo logo-kucuk" src="logo.png?v=7" alt="YES+">
+    <img class="logo logo-kucuk" src="logo.png?v=8" alt="YES+">
     <div class="ust-sag">
       <span id="baglanti" class="baglanti" role="img" aria-label="Bağlantı kontrol ediliyor" title="Bağlantı kontrol ediliyor"></span>
       <button id="cikisBtn" class="ikon-btn" type="button" aria-label="Çıkış">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>
+        <span id="cikisMetin" class="cikis-metin"></span>
       </button>
     </div>
   </header>
@@ -91,12 +92,10 @@
   <p id="sonucAd" class="sonuc-ad"></p>
 </div>
 
-<div id="bildirim" class="bildirim" hidden role="status" aria-live="polite"></div>
-
-<script src="ayar.js?v=7"></script>
-<script src="vendor/jsQR.js?v=7"></script>
-<script src="cekirdek.js?v=7"></script>
-<script src="uygulama.js?v=7"></script>
+<script src="ayar.js?v=8"></script>
+<script src="vendor/jsQR.js?v=8"></script>
+<script src="cekirdek.js?v=8"></script>
+<script src="uygulama.js?v=8"></script>
 <script>
   // Güvenlik ağı: sayfa yüklendiği halde hiçbir ekran açılmadıysa (ör. eski/yeni dosya karışması) boş ekran yerine uyarı.
   window.addEventListener('load', function () {

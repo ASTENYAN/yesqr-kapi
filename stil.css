@@ -84,6 +84,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .ikon-btn svg { width: 26px; height: 26px; stroke-width: 2.2; }
 .ikon-btn:active { background: rgba(255, 255, 255, .14); }
+/* Çıkış onayı: düğmenin kendisi kırmızı yazıya döner (sağdan sola uzar, açılır pencere değil) */
+#cikisBtn { position: relative; }
+.cikis-metin {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 5;
+  white-space: nowrap; padding: 10px 14px; border-radius: 999px;
+  background: var(--kirmizi); color: #fff; font-size: 15px; font-weight: 800;
+}
+.cikis-metin:empty { display: none; }
 .baglanti { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
 .baglanti.cevrimici { background: var(--nokta-yesil); }
 .baglanti.cevrimdisi { background: var(--nokta-kirmizi); }
@@ -189,13 +197,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .sonuc.isimli .sonuc-baslik { font-size: clamp(24px, 7vw, 34px); font-weight: 700; letter-spacing: 0; max-width: none; }
 .sonuc-ad { font-size: clamp(38px, 11.5vw, 68px); font-weight: 900; line-height: 1.04; text-transform: uppercase; }
 .sonuc-ad:empty { display: none; }
-
-.bildirim {
-  position: fixed; left: 12px; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40;
-  max-width: 520px; margin: 0 auto; padding: 14px 16px; border-radius: 14px;
-  background: var(--gece); color: #fff; border: 1.5px solid var(--cam-cizgi);
-  font-weight: 700; text-align: center; line-height: 1.4; box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
-}
 
 @media (prefers-reduced-motion: no-preference) {
   .menu:not([hidden]) .menu-kutu { animation: kay .2s var(--yumusak); }
