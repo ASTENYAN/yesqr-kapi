@@ -8,7 +8,13 @@
 
   var A = { OTURUM: 'yesqr_giris', LISTE: 'yesqr_liste', YEREL: 'yesqr_yerel', SECILI: 'yesqr_secili',
             SON: 'yesqr_son', GERI: 'yesqr_geri_bekleyen' };
-  var OTURUM_RENKLERI = ['#5B8DEF', '#B07CF0', '#F08A4B', '#3FC1C9', '#E86AA6', '#9CCB3B', '#F2C94C', '#6FCF97'];
+  // Oturum renkleri sonuç renklerine (yeşil/sarı/kırmızı) benzemeyecek şekilde seçildi
+  var OTURUM_RENKLERI = ['#5B8DEF', '#9B7CF0', '#3FC1C9', '#E86AA6', '#F08A4B', '#C86BD8', '#56B4F5', '#A3A1F7'];
+  var ISARETLER = {
+    yesil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    sari: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v7"/><path d="M12 17.5v.5"/></svg>',
+    kirmizi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  };
 
   function oku(k, varsayilan) { try { var v = JSON.parse(depo.getItem(k)); return v === null ? varsayilan : v; } catch (e) { return varsayilan; } }
   function yaz(k, v) { depo.setItem(k, JSON.stringify(v)); }
@@ -16,7 +22,8 @@
   var kuyruk = new C.Kuyruk(depo);
   var filtre = new C.TekrarFiltresi(4000);
   var durum = { giris: oku(A.OTURUM, null), liste: oku(A.LISTE, null), yerel: oku(A.YEREL, []),
-                byKod: {}, gonderiliyor: false, cevrimici: navigator.onLine, sonucZamani: null, ses: null };
+                byKod: {}, gonderiliyor: false, cevrimici: navigator.onLine, sonucZamani: null, ses: null,
+                secili: oku(A.SECILI, '') };
 
   // ---------- Sunucu ----------
   function api(istek) {
@@ -94,7 +101,12 @@
   }
 
   // ---------- Okutma ----------
-  function seciliOturum() { return $('oturumSec').value; }
+  function seciliOturum() { return durum.secili; }
+  function oturumlar() { return durum.liste ? durum.liste.oturumlar : []; }
+  function oturumAdiBul(id) {
+    var o = oturumlar().filter(function (x) { return x.id === id; })[0];
+    return o ? o.ad : '';
+  }
 
   function okut(kod, kaynak) {
     var oturumId = seciliOturum();
@@ -102,7 +114,7 @@
     if (!kod) return sonucGoster('kirmizi', 'YES+ bileti değil', 'Bu QR bir YES+ bileti değil.');
 
     var r = C.yerelDegerlendir(kod, oturumId, durum.byKod, durum.yerel);
-    var oturumAdi = $('oturumSec').selectedOptions[0].textContent;
+    var oturumAdi = oturumAdiBul(oturumId);
     if (r.renk === 'sari') {
       return sonucGoster('sari', r.ad, oturumAdi + ' için zaten girmiş (' + C.saatMetni(r.oncekiZaman) + '). Tekrar sayılmadı.');
     }
@@ -198,7 +210,7 @@
   function sonucGoster(renk, ad, metin) {
     var k = $('sonuc');
     k.className = 'sonuc ' + renk;
-    $('sonucIsaret').textContent = renk === 'yesil' ? '✓' : renk === 'sari' ? '!' : '✕';
+    $('sonucIsaret').innerHTML = ISARETLER[renk];
     $('sonucAd').textContent = ad;
     $('sonucMetin').textContent = metin;
     k.hidden = false;
@@ -229,26 +241,62 @@
   }
 
   function oturumlariDoldur() {
-    var sec = $('oturumSec');
-    var secili = oku(A.SECILI, '');
-    sec.innerHTML = '';
-    var bos = document.createElement('option');
-    bos.value = ''; bos.textContent = 'Oturum seçin';
-    sec.appendChild(bos);
-    (durum.liste ? durum.liste.oturumlar : []).forEach(function (o) {
-      var s = document.createElement('option');
-      s.value = o.id; s.textContent = o.ad;
-      sec.appendChild(s);
+    if (!oturumlar().some(function (o) { return o.id === durum.secili; })) durum.secili = '';
+    var ul = $('oturumListesi');
+    ul.innerHTML = '';
+    oturumlar().forEach(function (o, i) {
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'kart'; b.dataset.oturum = o.id;
+      b.setAttribute('role', 'radio');
+      b.style.setProperty('--renk', OTURUM_RENKLERI[i % OTURUM_RENKLERI.length]);
+      var no = document.createElement('span'); no.className = 'kart-no'; no.textContent = String(i + 1);
+      var ad = document.createElement('span'); ad.className = 'kart-ad'; ad.textContent = o.ad;
+      b.append(no, ad);
+      b.insertAdjacentHTML('beforeend', '<svg class="kart-isaret" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
+      b.addEventListener('click', function () { oturumSecildi(o.id); });
+      li.appendChild(b);
+      ul.appendChild(li);
     });
-    sec.value = (durum.liste && durum.liste.oturumlar.some(function (o) { return o.id === secili; })) ? secili : '';
-    oturumRengi();
+    oturumuGoster();
   }
 
-  function oturumRengi() {
-    var sec = $('oturumSec');
-    var i = sec.selectedIndex - 1;
-    $('oturumKutusu').classList.toggle('secilmedi', i < 0);
-    document.documentElement.style.setProperty('--oturum-renk', i < 0 ? '#D62839' : OTURUM_RENKLERI[i % OTURUM_RENKLERI.length]);
+  function oturumuGoster() {
+    var i = -1;
+    oturumlar().forEach(function (o, j) { if (o.id === durum.secili) i = j; });
+    var ad = i < 0 ? '' : oturumlar()[i].ad;
+    $('oturumBtn').classList.toggle('secilmedi', i < 0);
+    $('oturumAdi').textContent = ad || 'Oturum seçin';
+    $('kameraOturum').textContent = ad;
+    document.documentElement.style.setProperty('--oturum-renk', i < 0 ? '#E0364B' : OTURUM_RENKLERI[i % OTURUM_RENKLERI.length]);
+    document.documentElement.style.setProperty('--oturum-yazi', i < 0 ? '#FFFFFF' : '#0F1B33');
+    Array.prototype.forEach.call($('oturumListesi').querySelectorAll('.kart'), function (k) {
+      k.setAttribute('aria-checked', String(k.dataset.oturum === durum.secili));
+    });
+  }
+
+  function oturumSecildi(id) {
+    var degisti = id !== durum.secili;
+    durum.secili = id;
+    yaz(A.SECILI, id);
+    oturumuGoster();
+    paneliKapat();
+    if (degisti) bildir('Oturum: ' + oturumAdiBul(id) + '. Bundan sonraki okutmalar bu oturuma yazılır.');
+  }
+
+  // Klavyeyle açılınca odak panele taşınır; dokunmatikte odak çerçevesi çıkmasın diye taşınmaz.
+  var panelKlavyeyle = false;
+  function paneliAc(e) {
+    $('oturumPaneli').hidden = false;
+    panelKlavyeyle = !e || e.detail === 0;
+    var hedef = $('oturumListesi').querySelector('[aria-checked="true"]') || $('oturumListesi').querySelector('.kart');
+    if (hedef && panelKlavyeyle) hedef.focus();
+  }
+
+  function paneliKapat() {
+    if ($('oturumPaneli').hidden) return;
+    $('oturumPaneli').hidden = true;
+    if (panelKlavyeyle) $('oturumBtn').focus();
   }
 
   function gecmisiCiz() {
@@ -309,7 +357,10 @@
     }).finally(function () { $('girisBtn').disabled = false; });
   });
 
-  $('oturumSec').addEventListener('change', function () { yaz(A.SECILI, seciliOturum()); oturumRengi(); });
+  $('oturumBtn').addEventListener('click', paneliAc);
+  $('oturumArka').addEventListener('click', paneliKapat);
+  $('panelKapat').addEventListener('click', paneliKapat);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') paneliKapat(); });
   $('kameraBtn').addEventListener('click', kamerayiBaslat);
   $('geriAlBtn').addEventListener('click', geriAl);
   $('araKutusu').addEventListener('input', aramaCiz);

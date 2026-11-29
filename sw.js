@@ -1,6 +1,6 @@
 // Çevrimdışı açılış: sayfa dosyaları önbellekte tutulur. Önce ağ (güncel sürüm), ağ yoksa önbellek.
 // Apps Script istekleri hiç önbelleğe alınmaz.
-var SURUM = 'yesqr-v2';
+var SURUM = 'yesqr-v3';
 var DOSYALAR = ['./', 'index.html', 'stil.css', 'ayar.js', 'cekirdek.js', 'uygulama.js', 'vendor/jsQR.js'];
 
 self.addEventListener('install', function (e) {

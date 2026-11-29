@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14213D">
+<meta name="theme-color" content="#0F1B33">
 <meta name="robots" content="noindex">
 <title>YES+ Kapı</title>
 <link rel="stylesheet" href="stil.css">
@@ -11,9 +11,12 @@
 <body>
 
 <!-- Giriş -->
-<main id="girisEkrani" class="ekran" hidden>
-  <h1 class="baslik">YES+ kapı girişi</h1>
-  <p class="aciklama">Görevli PIN'ini ve adınızı girin. Liste telefona indirilir, internet koparsa da okutmaya devam edebilirsiniz.</p>
+<main id="girisEkrani" class="ekran giris" hidden>
+  <div class="marka">
+    <span class="marka-logo">YES+</span>
+    <span class="marka-alt">Kapı girişi</span>
+  </div>
+  <p class="aciklama">Görevli PIN'ini ve adınızı girin. Katılımcı listesi telefona indirilir; internet koparsa da okutmaya devam edebilirsiniz.</p>
   <form id="girisFormu" class="form" autocomplete="off">
     <label>PIN<input id="pin" type="password" required minlength="6" autocomplete="off"></label>
     <label>Adınız<input id="gorevli" type="text" required maxlength="40" autocomplete="name"></label>
@@ -24,21 +27,31 @@
 
 <!-- Okutma -->
 <main id="anaEkran" class="ekran" hidden>
-  <header class="durum">
+  <header class="ust">
+    <span class="marka-logo kucuk">YES+</span>
     <span id="baglanti" class="baglanti">Bağlantı kontrol ediliyor</span>
     <span id="bekleyen" class="bekleyen"></span>
     <button id="cikisBtn" class="btn-metin" type="button">Çıkış</button>
   </header>
 
-  <label class="oturum" id="oturumKutusu">
-    <span class="oturum-etiket">Oturum</span>
-    <select id="oturumSec" aria-label="Oturum"></select>
-  </label>
+  <button id="oturumBtn" class="oturum secilmedi" type="button" aria-haspopup="dialog" aria-controls="oturumPaneli">
+    <span class="oturum-etiket">Şu anki oturum</span>
+    <span id="oturumAdi" class="oturum-adi">Oturum seçin</span>
+    <svg class="oturum-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
 
   <section class="kamera" id="kameraKutusu">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="tuval" hidden></canvas>
-    <button id="kameraBtn" class="btn btn-ana kamera-btn" type="button">Kamerayı başlat</button>
+    <div class="vizor" aria-hidden="true">
+      <span class="kose k1"></span><span class="kose k2"></span><span class="kose k3"></span><span class="kose k4"></span>
+      <span class="tarama"></span>
+    </div>
+    <span id="kameraOturum" class="kamera-oturum"></span>
+    <button id="kameraBtn" class="btn btn-ana kamera-btn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Kamerayı başlat
+    </button>
     <p id="kameraHata" class="hata kamera-hata" role="alert"></p>
   </section>
 
@@ -46,7 +59,10 @@
 
   <section class="ara">
     <label for="araKutusu">Bileti açılmayan biri için isimle ara</label>
-    <input id="araKutusu" type="search" placeholder="Ad veya soyad" autocomplete="off" enterkeyhint="search">
+    <div class="ara-kutu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input id="araKutusu" type="search" placeholder="Ad veya soyad" autocomplete="off" enterkeyhint="search">
+    </div>
     <ul id="araSonuc" class="liste"></ul>
   </section>
 
@@ -56,11 +72,25 @@
   </section>
 </main>
 
+<!-- Oturum seçimi: alttan açılan panel -->
+<div id="oturumPaneli" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panelBaslik">
+  <div id="oturumArka" class="panel-arka"></div>
+  <div class="panel-kutu">
+    <div class="panel-tutamak" aria-hidden="true"></div>
+    <h2 id="panelBaslik">Oturum seçin</h2>
+    <p class="panel-not">Bundan sonra okuttuğunuz her bilet bu oturuma yazılır.</p>
+    <ul id="oturumListesi" class="oturum-listesi" role="radiogroup" aria-labelledby="panelBaslik"></ul>
+    <button id="panelKapat" class="btn btn-ikincil" type="button">Vazgeç</button>
+  </div>
+</div>
+
 <!-- Sonuç -->
 <div id="sonuc" class="sonuc" hidden role="status" aria-live="assertive">
-  <p id="sonucIsaret" class="sonuc-isaret"></p>
-  <p id="sonucAd" class="sonuc-ad"></p>
-  <p id="sonucMetin" class="sonuc-metin"></p>
+  <div class="sonuc-ic">
+    <div id="sonucIsaret" class="sonuc-isaret"></div>
+    <p id="sonucAd" class="sonuc-ad"></p>
+    <p id="sonucMetin" class="sonuc-metin"></p>
+  </div>
 </div>
 
 <div id="bildirim" class="bildirim" hidden role="status" aria-live="polite"></div>
