@@ -7,11 +7,12 @@
   var SONUC_MS = AYAR.SONUC_MS || 3500;                 // sonuç ekranı dokunulmazsa bu kadar kalır
   var KILIT_MS = AYAR.DOKUNMA_KILIDI_MS === undefined ? 300 : AYAR.DOKUNMA_KILIDI_MS;  // önceki ekranı kapatan dokunuş yenisini kapatmasın
   var CIKIS_MS = 4000;                                  // çıkış için ikinci dokunuş süresi
+  var OZET_MS = AYAR.OZET_MS || 15000;                  // boştayken diğer kapıların girişlerini tazeleme aralığı
   var depo = window.localStorage;
   var $ = function (id) { return document.getElementById(id); };
 
   var A = { OTURUM: 'yesqr_giris', LISTE: 'yesqr_liste', YEREL: 'yesqr_yerel', SECILI: 'yesqr_secili',
-            GERI: 'yesqr_geri_bekleyen', ESKI_SON: 'yesqr_son' };
+            GERI: 'yesqr_geri_bekleyen', ICERIDE: 'yesqr_iceride', ESKI_SON: 'yesqr_son' };
 
   function oku(k, varsayilan) { try { var v = JSON.parse(depo.getItem(k)); return v === null ? varsayilan : v; } catch (e) { return varsayilan; } }
   function yaz(k, v) { depo.setItem(k, JSON.stringify(v)); }
@@ -19,7 +20,7 @@
   var kuyruk = new C.Kuyruk(depo);
   var filtre = new C.TekrarFiltresi(2000);
   var durum = { giris: oku(A.OTURUM, null), liste: oku(A.LISTE, null), yerel: oku(A.YEREL, []),
-                byKod: {}, gonderiliyor: false, secili: oku(A.SECILI, ''), ses: null,
+                byKod: {}, gonderiliyor: false, secili: oku(A.SECILI, ''), ses: null, iceride: oku(A.ICERIDE, {}),
                 sonucAcilis: 0, gosterilen: null };
 
   // ---------- Sunucu ----------
@@ -39,7 +40,24 @@
     yaz(A.LISTE, durum.liste);
     durum.byKod = {};
     cevap.liste.forEach(function (k) { durum.byKod[k.kod] = k; });
+    if (cevap.iceridekiler) ozetiAl(cevap.iceridekiler);
     oturumlariDoldur();
+  }
+
+  // Sunucudaki "içeride olanlar" (tüm kapılar): okutma kararı bununla anında ve doğru verilir.
+  function ozetiAl(ozet) {
+    durum.iceride = C.ozetiTemizle(ozet, durum.yerel);
+    yaz(A.ICERIDE, durum.iceride);
+  }
+
+  function ozetiYenile() {
+    if (!durum.giris || durum.gonderiliyor || kuyruk.boyut() || oku(A.GERI, []).length) return;
+    durum.gonderiliyor = true;
+    api({ islem: 'durum', pin: durum.giris.pin }).then(function (c) {
+      if (c.ok) ozetiAl(c.iceridekiler);
+      else if (c.hata === 'PIN') pinGecersiz();
+    }).catch(function () { /* çevrimdışı: eldeki özetle devam */ })
+      .finally(function () { durum.gonderiliyor = false; });
   }
 
   function listeyiYenile() {
@@ -69,6 +87,7 @@
         if (!c.ok) { if (c.hata === 'PIN') pinGecersiz(); return; }
         kuyruk.onayla(paket.map(function (o) { return o.okutmaId; }));
         c.sonuclar.forEach(sunucuSonucu);
+        if (c.iceridekiler) ozetiAl(c.iceridekiler);
       })
       : Promise.resolve();
     is.then(function () {
@@ -84,7 +103,9 @@
   function sunucuSonucu(s) {
     var yerel = durum.yerel.filter(function (g) { return g.okutmaId === s.okutmaId; })[0];
     if (s.durum === 'Tekrar' && yerel && yerel.renk === 'yesil') {
-      bildir(s.ad + ' bu oturuma başka kapıdan zaten girmiş; tek giriş sayıldı.');
+      yerel.renk = 'sari';
+      yaz(A.YEREL, durum.yerel);
+      bildir(s.ad + ' bu oturuma daha önce girmiş; tek giriş sayıldı.');
     } else if (s.durum === 'Geçerli' && yerel && yerel.renk === 'kirmizi') {
       yerel.renk = 'yesil';
       yerel.ad = s.ad;
@@ -110,7 +131,7 @@
     if (!oturumId) { bildir('Önce oturum seçin.'); return oturumEkraniniAc(); }
     if (!kod) return sonucGoster('kirmizi', 'Geçersiz bilet', '');
 
-    var r = C.yerelDegerlendir(kod, oturumId, durum.byKod, durum.yerel);
+    var r = C.yerelDegerlendir(kod, oturumId, durum.byKod, durum.yerel, durum.iceride);
     if (r.renk === 'sari') return sonucGoster('sari', 'Okutulmuş bilet', '');
 
     var okutma = { okutmaId: C.rastgeleId(), kod: kod, oturumId: oturumId,
@@ -132,6 +153,7 @@
     if (!g || g.geriAlindi) return;
     g.geriAlindi = true;
     yaz(A.YEREL, durum.yerel);
+    ozetiAl(durum.iceride);  // bu okutma sunucu özetindeyse çıkar (yeniden girebilsin)
     if (kuyruk.geriAl(id) === 'sunucuya_gonderilmis') yaz(A.GERI, oku(A.GERI, []).concat([id]));
     bildir((g.ad || 'Okutma') + ' geri alındı.');
     gecmisiCiz();
@@ -502,4 +524,5 @@
   bekleyenGoster();
   setInterval(senkron, 3000);
   setInterval(listeyiYenile, 120000);
+  setInterval(ozetiYenile, OZET_MS);
 })();

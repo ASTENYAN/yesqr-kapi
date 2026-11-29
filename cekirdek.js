@@ -32,8 +32,11 @@
     return sonuc;
   }
 
-  /** İnternet beklemeden telefondaki listeye göre anlık sonuç. */
-  function yerelDegerlendir(kod, oturumId, katilimciByKod, yerelGirisler) {
+  /**
+   * İnternet beklemeden anlık sonuç: telefondaki liste, bu telefonun okutmaları ve sunucudan gelen
+   * içeridekiler özeti ({oturumId: {kod: zaman}}; diğer kapılar ve eski okutmalar).
+   */
+  function yerelDegerlendir(kod, oturumId, katilimciByKod, yerelGirisler, iceridekiler) {
     var kisi = kod ? katilimciByKod[kod] : null;
     if (!kisi) return { renk: 'kirmizi', ad: '', oncekiZaman: null };
     for (var i = 0; i < yerelGirisler.length; i++) {
@@ -42,7 +45,25 @@
         return { renk: 'sari', ad: kisi.ad, oncekiZaman: g.zaman };
       }
     }
+    var sunucuda = iceridekiler && iceridekiler[oturumId] && iceridekiler[oturumId][kod];
+    if (sunucuda) return { renk: 'sari', ad: kisi.ad, oncekiZaman: sunucuda };
     return { renk: 'yesil', ad: kisi.ad, oncekiZaman: null };
+  }
+
+  /** Sunucu özetinin kopyası; bu telefonda geri alınmış okutmalar (aynı oturum, kod, zaman) çıkarılır. */
+  function ozetiTemizle(ozet, yerelGirisler) {
+    var sonuc = {};
+    if (!ozet || typeof ozet !== 'object') return sonuc;
+    Object.keys(ozet).forEach(function (o) {
+      var kodlar = ozet[o];
+      if (!kodlar || typeof kodlar !== 'object') return;
+      sonuc[o] = {};
+      Object.keys(kodlar).forEach(function (k) { sonuc[o][k] = kodlar[k]; });
+    });
+    yerelGirisler.forEach(function (g) {
+      if (g.geriAlindi && sonuc[g.oturumId] && sonuc[g.oturumId][g.kod] === g.zaman) delete sonuc[g.oturumId][g.kod];
+    });
+    return sonuc;
   }
 
   /** Kamera aynı QR'ı her karede görür; kod görüş alanından çıkıp pencere kadar görünmedikçe tekrar geçmez. */
@@ -122,7 +143,7 @@
   }
 
   var Cekirdek = {
-    kodAyikla: kodAyikla, adAnahtari: adAnahtari, adAra: adAra, yerelDegerlendir: yerelDegerlendir,
+    kodAyikla: kodAyikla, adAnahtari: adAnahtari, adAra: adAra, yerelDegerlendir: yerelDegerlendir, ozetiTemizle: ozetiTemizle,
     TekrarFiltresi: TekrarFiltresi, taramaKarari: taramaKarari, merkezKirpma: merkezKirpma, Kuyruk: Kuyruk, saatMetni: saatMetni, rastgeleId: rastgeleId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Cekirdek;
