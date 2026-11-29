@@ -55,6 +55,28 @@
     this.sonGorulme[kod] = simdiMs;
     return son === undefined || simdiMs - son > this.pencereMs;
   };
+  /** Karar vermeden son görülmeyi tazeler (sonuç ekranı açıkken gösterilen bilet için). */
+  TekrarFiltresi.prototype.gordu = function (kod, simdiMs) { this.sonGorulme[kod] = simdiMs; };
+
+  /**
+   * Kamerada çözülen metin okutulsun mu? Sonuç ekranı açıkken hiçbir şey okutulmaz; o an gösterilen bilet hâlâ
+   * görülüyorsa süresi tazelenir (ekran kapanınca yanlışlıkla sarı çıkmasın), başka bilet ise "tüketilmez"
+   * (ekran kapanır kapanmaz okunur).
+   */
+  function taramaKarari(metin, sonucAcik, gosterilen, filtre, simdiMs) {
+    if (!metin) return false;
+    if (sonucAcik) {
+      if (metin === gosterilen) filtre.gordu(metin, simdiMs);
+      return false;
+    }
+    return filtre.gecsinMi(metin, simdiMs);
+  }
+
+  /** Kameranın ortasındaki kare (görevli bileti ortaya tutar) ve jsQR'a verilecek çıktı kenarı (≤ hedef). */
+  function merkezKirpma(w, h, hedef) {
+    var kenar = Math.min(w, h);
+    return { sx: Math.floor((w - kenar) / 2), sy: Math.floor((h - kenar) / 2), kenar: kenar, cikti: Math.min(kenar, hedef) };
+  }
 
   /** Sunucuya gönderilmeyi bekleyen okutmalar; her değişiklikte depoya (localStorage) yazılır. */
   function Kuyruk(depo, anahtar) {
@@ -101,7 +123,7 @@
 
   var Cekirdek = {
     kodAyikla: kodAyikla, adAnahtari: adAnahtari, adAra: adAra, yerelDegerlendir: yerelDegerlendir,
-    TekrarFiltresi: TekrarFiltresi, Kuyruk: Kuyruk, saatMetni: saatMetni, rastgeleId: rastgeleId,
+    TekrarFiltresi: TekrarFiltresi, taramaKarari: taramaKarari, merkezKirpma: merkezKirpma, Kuyruk: Kuyruk, saatMetni: saatMetni, rastgeleId: rastgeleId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Cekirdek;
   else kok.Cekirdek = Cekirdek;
