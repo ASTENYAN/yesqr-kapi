@@ -6,9 +6,14 @@
 <meta name="theme-color" content="#0F1B33">
 <meta name="robots" content="noindex">
 <title>YES+ Kapı</title>
-<link rel="stylesheet" href="stil.css">
+<link rel="stylesheet" href="stil.css?v=4">
 </head>
 <body>
+
+<div id="yuklemeHatasi" class="yukleme-hatasi" hidden role="alert">
+  <p>Sayfa tam yüklenemedi. Genellikle yenilemek yeterli olur.</p>
+  <button class="btn btn-ana" type="button" onclick="location.reload()">Sayfayı yenile</button>
+</div>
 
 <!-- Giriş -->
 <main id="girisEkrani" class="ekran giris" hidden>
@@ -95,9 +100,18 @@
 
 <div id="bildirim" class="bildirim" hidden role="status" aria-live="polite"></div>
 
-<script src="ayar.js"></script>
-<script src="vendor/jsQR.js"></script>
-<script src="cekirdek.js"></script>
-<script src="uygulama.js"></script>
+<script src="ayar.js?v=4"></script>
+<script src="vendor/jsQR.js?v=4"></script>
+<script src="cekirdek.js?v=4"></script>
+<script src="uygulama.js?v=4"></script>
+<script>
+  // Güvenlik ağı: sayfa yüklendiği halde hiçbir ekran açılmadıysa (ör. eski/yeni dosya karışması) boş ekran yerine uyarı.
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var g = document.getElementById('girisEkrani'), a = document.getElementById('anaEkran');
+      if (g.hidden && a.hidden) document.getElementById('yuklemeHatasi').hidden = false;
+    }, 800);
+  });
+</script>
 </body>
 </html>

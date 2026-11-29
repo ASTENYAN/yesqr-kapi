@@ -1,10 +1,13 @@
-// Çevrimdışı açılış: sayfa dosyaları önbellekte tutulur. Önce ağ (güncel sürüm), ağ yoksa önbellek.
-// Apps Script istekleri hiç önbelleğe alınmaz.
-var SURUM = 'yesqr-v3';
-var DOSYALAR = ['./', 'index.html', 'stil.css', 'ayar.js', 'cekirdek.js', 'uygulama.js', 'vendor/jsQR.js'];
+// Çevrimdışı açılış: sayfa dosyaları önbellekte tutulur. Önce ağ (tarayıcının HTTP önbelleği atlanarak
+// sunucuya sorulur, böylece eski/yeni dosyalar karışmaz), ağ yoksa önbellek. Apps Script istekleri hiç önbelleğe alınmaz.
+// index.html'deki ?v= sürümü ile buradaki SURUM birlikte artırılır.
+var SURUM = 'yesqr-v4';
+var DOSYALAR = ['./', 'index.html', 'stil.css?v=4', 'ayar.js?v=4', 'cekirdek.js?v=4', 'uygulama.js?v=4', 'vendor/jsQR.js?v=4'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(SURUM).then(function (c) { return c.addAll(DOSYALAR); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(SURUM).then(function (c) {
+    return c.addAll(DOSYALAR.map(function (d) { return new Request(d, { cache: 'reload' }); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
@@ -17,12 +20,16 @@ self.addEventListener('fetch', function (e) {
   var istek = e.request;
   if (istek.method !== 'GET' || new URL(istek.url).origin !== self.location.origin) return;
   e.respondWith(
-    zamanAsimli(fetch(istek), 4000).then(function (cevap) {
-      var kopya = cevap.clone();
-      caches.open(SURUM).then(function (c) { c.put(istek, kopya); });
+    zamanAsimli(fetch(istek.url, { cache: 'no-cache', credentials: 'same-origin' }), 6000).then(function (cevap) {
+      if (cevap.ok) {
+        var kopya = cevap.clone();
+        caches.open(SURUM).then(function (c) { c.put(istek, kopya); });
+      }
       return cevap;
     }).catch(function () {
-      return caches.match(istek, { ignoreSearch: true }).then(function (c) { return c || caches.match('index.html'); });
+      return caches.match(istek).then(function (c) {
+        return c || caches.match(istek, { ignoreSearch: true }) || caches.match('index.html');
+      }).then(function (c) { return c || caches.match('index.html'); });
     })
   );
 });

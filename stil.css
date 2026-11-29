@@ -207,3 +207,6 @@ input:focus { border-color: var(--soluk); outline: none; }
   .oturum.secilmedi { animation: none; }
   .tarama { display: none; }
 }
+
+.yukleme-hatasi { max-width: 560px; margin: 0 auto; padding: 48px 16px; display: flex; flex-direction: column; gap: 16px; font-size: 18px; }
+.yukleme-hatasi p { margin: 0; line-height: 1.5; }
