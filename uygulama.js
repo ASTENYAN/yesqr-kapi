@@ -142,7 +142,7 @@
   // ---------- Kamera ----------
   var video = $('video'), tuval = $('tuval');
   var ctx = tuval.getContext ? tuval.getContext('2d', { willReadFrequently: true }) : null;
-  var kamera = { acik: false, aciliyor: false, dongu: false, dedektor: null, mesgul: false, sonJsqr: 0, merkez: false };
+  var kamera = { acik: false, aciliyor: false, dongu: false, dedektor: null, mesgul: false, sonDeneme: 0, merkez: false };
 
   function kamerayiBaslat() {
     if (kamera.acik || kamera.aciliyor) return;
@@ -199,6 +199,9 @@
   function tara() {
     requestAnimationFrame(tara);
     if (kamera.mesgul || video.readyState < 2 || !taramaAktif()) return;
+    var simdi = Date.now();
+    if (simdi - kamera.sonDeneme < 80) return;  // saniyede ~12 deneme: hızlı ama telefonu ısıtmaz
+    kamera.sonDeneme = simdi;
     if (kamera.dedektor) {
       kamera.mesgul = true;
       kamera.dedektor.detect(video).then(function (b) {
@@ -207,9 +210,7 @@
         .finally(function () { kamera.mesgul = false; });
       return;
     }
-    var simdi = Date.now();
-    if (simdi - kamera.sonJsqr < 60 || !ctx) return;  // arayüz akıcı kalsın
-    kamera.sonJsqr = simdi;
+    if (!ctx) return;
     kamera.merkez = !kamera.merkez;  // sırayla: ortadaki kare (bilet ortada tutulur) ve tüm kare
     kodBulundu(kamera.merkez ? jsqrMerkez() : jsqrTum());
   }
