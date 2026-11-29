@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0F1B33">
+<meta name="theme-color" content="#5A1F8C">
 <meta name="robots" content="noindex">
 <title>YES+ Kapı</title>
-<link rel="stylesheet" href="stil.css?v=4">
+<link rel="stylesheet" href="stil.css?v=5">
 </head>
 <body>
 
@@ -16,94 +16,87 @@
 </div>
 
 <!-- Giriş -->
-<main id="girisEkrani" class="ekran giris" hidden>
-  <div class="marka">
-    <span class="marka-logo">YES+</span>
-    <span class="marka-alt">Kapı girişi</span>
-  </div>
-  <p class="aciklama">Görevli PIN'ini ve adınızı girin. Katılımcı listesi telefona indirilir; internet koparsa da okutmaya devam edebilirsiniz.</p>
-  <form id="girisFormu" class="form" autocomplete="off">
-    <label>PIN<input id="pin" type="password" required minlength="6" autocomplete="off"></label>
-    <label>Adınız<input id="gorevli" type="text" required maxlength="40" autocomplete="name"></label>
+<main id="girisEkrani" class="giris" hidden>
+  <img class="logo logo-buyuk" src="logo.png?v=5" alt="YES+ Yeditepe University Entrepreneurship Summit Plus">
+  <form id="girisFormu" class="giris-formu" autocomplete="off">
+    <input id="pin" type="password" required minlength="6" placeholder="PIN" aria-label="PIN" autocomplete="off">
+    <input id="gorevli" type="text" required maxlength="40" placeholder="Adınız" aria-label="Adınız" autocomplete="name">
     <button id="girisBtn" class="btn btn-ana" type="submit">Giriş yap</button>
     <p id="girisHata" class="hata" role="alert"></p>
   </form>
 </main>
 
-<!-- Okutma -->
-<main id="anaEkran" class="ekran" hidden>
+<!-- Ana ekran -->
+<div id="anaEkran" class="ana" hidden>
   <header class="ust">
-    <span class="marka-logo kucuk">YES+</span>
-    <span id="baglanti" class="baglanti">Bağlantı kontrol ediliyor</span>
-    <span id="bekleyen" class="bekleyen"></span>
-    <button id="cikisBtn" class="btn-metin" type="button">Çıkış</button>
+    <button id="menuBtn" class="ikon-btn" type="button" aria-label="Menü" aria-controls="menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <img class="logo logo-kucuk" src="logo.png?v=5" alt="YES+">
+    <div class="ust-sag">
+      <span id="baglanti" class="baglanti" role="img" aria-label="Bağlantı kontrol ediliyor" title="Bağlantı kontrol ediliyor"></span>
+      <button id="cikisBtn" class="ikon-btn" type="button" aria-label="Çıkış">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>
+      </button>
+    </div>
   </header>
 
-  <button id="oturumBtn" class="oturum secilmedi" type="button" aria-haspopup="dialog" aria-controls="oturumPaneli">
-    <span class="oturum-etiket">Şu anki oturum</span>
-    <span id="oturumAdi" class="oturum-adi">Oturum seçin</span>
-    <svg class="oturum-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-  </button>
+  <section id="oturumEkrani" class="oturum-ekrani" hidden aria-labelledby="oturumBaslik">
+    <h1 id="oturumBaslik">Oturum seçin</h1>
+    <ul id="oturumListesi" class="oturum-listesi"></ul>
+    <button id="oturumVazgec" class="btn btn-cam" type="button" hidden>Vazgeç</button>
+  </section>
 
-  <section class="kamera" id="kameraKutusu">
-    <video id="video" playsinline muted autoplay></video>
-    <canvas id="tuval" hidden></canvas>
-    <div class="vizor" aria-hidden="true">
-      <span class="kose k1"></span><span class="kose k2"></span><span class="kose k3"></span><span class="kose k4"></span>
-      <span class="tarama"></span>
+  <section id="taramaEkrani" class="tarama-ekrani" hidden>
+    <div class="kamera">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="tuval" hidden></canvas>
+      <div class="kamera-durum">
+        <button id="kameraBtn" class="btn btn-ana" type="button" hidden>Kamerayı başlat</button>
+        <p id="kameraHata" class="kamera-hata" role="alert"></p>
+      </div>
+      <button id="oturumBtn" class="oturum-hap" type="button" aria-label="Oturumu değiştir">
+        <span id="oturumAdi"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+      </button>
     </div>
-    <span id="kameraOturum" class="kamera-oturum"></span>
-    <button id="kameraBtn" class="btn btn-ana kamera-btn" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-      Kamerayı başlat
-    </button>
-    <p id="kameraHata" class="hata kamera-hata" role="alert"></p>
   </section>
+</div>
 
-  <button id="geriAlBtn" class="btn btn-ikincil" type="button" disabled>Son okutmayı geri al</button>
-
-  <section class="ara">
-    <label for="araKutusu">Bileti açılmayan biri için isimle ara</label>
-    <div class="ara-kutu">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-      <input id="araKutusu" type="search" placeholder="Ad veya soyad" autocomplete="off" enterkeyhint="search">
+<!-- Menü: soldan açılır -->
+<div id="menu" class="menu" hidden>
+  <div id="menuArka" class="menu-arka"></div>
+  <div class="menu-kutu" role="dialog" aria-modal="true" aria-label="Menü">
+    <div class="sekmeler" role="tablist">
+      <button id="sekmeAra" type="button" role="tab" aria-selected="true" aria-controls="panelAra">İsimle ara</button>
+      <button id="sekmeGecmis" type="button" role="tab" aria-selected="false" aria-controls="panelGecmis">Son okutmalar</button>
     </div>
-    <ul id="araSonuc" class="liste"></ul>
-  </section>
-
-  <section class="gecmis">
-    <h2>Bu telefondan son okutmalar</h2>
-    <ul id="gecmis" class="liste gecmis-liste"></ul>
-  </section>
-</main>
-
-<!-- Oturum seçimi: alttan açılan panel -->
-<div id="oturumPaneli" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panelBaslik">
-  <div id="oturumArka" class="panel-arka"></div>
-  <div class="panel-kutu">
-    <div class="panel-tutamak" aria-hidden="true"></div>
-    <h2 id="panelBaslik">Oturum seçin</h2>
-    <p class="panel-not">Bundan sonra okuttuğunuz her bilet bu oturuma yazılır.</p>
-    <ul id="oturumListesi" class="oturum-listesi" role="radiogroup" aria-labelledby="panelBaslik"></ul>
-    <button id="panelKapat" class="btn btn-ikincil" type="button">Vazgeç</button>
+    <section id="panelAra" class="menu-panel" role="tabpanel" aria-labelledby="sekmeAra">
+      <div class="ara-kutu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <input id="araKutusu" type="search" placeholder="Ad veya soyad" aria-label="Ad veya soyad" autocomplete="off" enterkeyhint="search">
+      </div>
+      <ul id="araSonuc" class="liste"></ul>
+    </section>
+    <section id="panelGecmis" class="menu-panel" role="tabpanel" aria-labelledby="sekmeGecmis" hidden>
+      <p id="bekleyen" class="bekleyen"></p>
+      <ul id="gecmis" class="liste gecmis-liste"></ul>
+    </section>
   </div>
 </div>
 
 <!-- Sonuç -->
 <div id="sonuc" class="sonuc" hidden role="status" aria-live="assertive">
-  <div class="sonuc-ic">
-    <div id="sonucIsaret" class="sonuc-isaret"></div>
-    <p id="sonucAd" class="sonuc-ad"></p>
-    <p id="sonucMetin" class="sonuc-metin"></p>
-  </div>
+  <p id="sonucBaslik" class="sonuc-baslik"></p>
+  <p id="sonucAd" class="sonuc-ad"></p>
 </div>
 
 <div id="bildirim" class="bildirim" hidden role="status" aria-live="polite"></div>
 
-<script src="ayar.js?v=4"></script>
-<script src="vendor/jsQR.js?v=4"></script>
-<script src="cekirdek.js?v=4"></script>
-<script src="uygulama.js?v=4"></script>
+<script src="ayar.js?v=5"></script>
+<script src="vendor/jsQR.js?v=5"></script>
+<script src="cekirdek.js?v=5"></script>
+<script src="uygulama.js?v=5"></script>
 <script>
   // Güvenlik ağı: sayfa yüklendiği halde hiçbir ekran açılmadıysa (ör. eski/yeni dosya karışması) boş ekran yerine uyarı.
   window.addEventListener('load', function () {

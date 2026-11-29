@@ -1,29 +1,26 @@
-// Kapı sayfası: giriş, kamera, okutma, senkron. Saf mantık cekirdek.js'de (testli).
+// Kapı sayfası: giriş, oturum seçimi, kamera, okutma, menü, senkron. Saf mantık cekirdek.js'de (testli).
 (function () {
   'use strict';
   var C = window.Cekirdek;
-  var API = window.YESQR_AYAR.API_URL;
+  var AYAR = window.YESQR_AYAR;
+  var API = AYAR.API_URL;
+  var SONUC_MS = AYAR.SONUC_MS || 3500;                 // sonuç ekranı dokunulmazsa bu kadar kalır
+  var KILIT_MS = AYAR.DOKUNMA_KILIDI_MS === undefined ? 300 : AYAR.DOKUNMA_KILIDI_MS;  // önceki ekranı kapatan dokunuş yenisini kapatmasın
+  var CIKIS_MS = 4000;                                  // çıkış için ikinci dokunuş süresi
   var depo = window.localStorage;
   var $ = function (id) { return document.getElementById(id); };
 
   var A = { OTURUM: 'yesqr_giris', LISTE: 'yesqr_liste', YEREL: 'yesqr_yerel', SECILI: 'yesqr_secili',
-            SON: 'yesqr_son', GERI: 'yesqr_geri_bekleyen' };
-  // Oturum renkleri sonuç renklerine (yeşil/sarı/kırmızı) benzemeyecek şekilde seçildi
-  var OTURUM_RENKLERI = ['#5B8DEF', '#9B7CF0', '#3FC1C9', '#E86AA6', '#F08A4B', '#C86BD8', '#56B4F5', '#A3A1F7'];
-  var ISARETLER = {
-    yesil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    sari: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v7"/><path d="M12 17.5v.5"/></svg>',
-    kirmizi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
-  };
+            GERI: 'yesqr_geri_bekleyen', ESKI_SON: 'yesqr_son' };
 
   function oku(k, varsayilan) { try { var v = JSON.parse(depo.getItem(k)); return v === null ? varsayilan : v; } catch (e) { return varsayilan; } }
   function yaz(k, v) { depo.setItem(k, JSON.stringify(v)); }
 
   var kuyruk = new C.Kuyruk(depo);
-  var filtre = new C.TekrarFiltresi(4000);
+  var filtre = new C.TekrarFiltresi(2000);
   var durum = { giris: oku(A.OTURUM, null), liste: oku(A.LISTE, null), yerel: oku(A.YEREL, []),
-                byKod: {}, gonderiliyor: false, cevrimici: navigator.onLine, sonucZamani: null, ses: null,
-                secili: oku(A.SECILI, '') };
+                byKod: {}, gonderiliyor: false, secili: oku(A.SECILI, ''), ses: null,
+                sonucAcilis: 0, gosterilen: null };
 
   // ---------- Sunucu ----------
   function api(istek) {
@@ -54,7 +51,7 @@
   }
 
   function pinGecersiz() {
-    bildir("PIN değişmiş. Tekrar giriş yapın; bekleyen okutmalar silinmedi.");
+    bildir('PIN değişmiş. Tekrar giriş yapın; bekleyen okutmalar silinmedi.');
     durum.giris = null;
     depo.removeItem(A.OTURUM);
     ekranGoster('giris');
@@ -87,21 +84,21 @@
   function sunucuSonucu(s) {
     var yerel = durum.yerel.filter(function (g) { return g.okutmaId === s.okutmaId; })[0];
     if (s.durum === 'Tekrar' && yerel && yerel.renk === 'yesil') {
-      bildir(s.ad + ' bu oturuma başka bir kapıdan zaten girmiş; tek giriş sayıldı.');
+      bildir(s.ad + ' bu oturuma başka kapıdan zaten girmiş; tek giriş sayıldı.');
     } else if (s.durum === 'Geçerli' && yerel && yerel.renk === 'kirmizi') {
       yerel.renk = 'yesil';
+      yerel.ad = s.ad;
       yaz(A.YEREL, durum.yerel);
       bildir(s.ad + ' sonradan kaydolmuş; giriş sayıldı.');
       listeyiYenile();
     } else if (s.durum === 'Geçersiz oturum') {
-      bildir('Bu oturum listeden kaldırılmış. Oturumu yeniden seçin.');
+      bildir('Bu oturum kaldırılmış. Yeni oturumu seçin.');
       listeyiYenile();
     }
     gecmisiCiz();
   }
 
   // ---------- Okutma ----------
-  function seciliOturum() { return durum.secili; }
   function oturumlar() { return durum.liste ? durum.liste.oturumlar : []; }
   function oturumAdiBul(id) {
     var o = oturumlar().filter(function (x) { return x.id === id; })[0];
@@ -109,15 +106,12 @@
   }
 
   function okut(kod, kaynak) {
-    var oturumId = seciliOturum();
-    if (!oturumId) return sonucGoster('kirmizi', 'Oturum seçilmedi', 'Önce üstten oturumu seçin.');
-    if (!kod) return sonucGoster('kirmizi', 'YES+ bileti değil', 'Bu QR bir YES+ bileti değil.');
+    var oturumId = durum.secili;
+    if (!oturumId) { bildir('Önce oturum seçin.'); return oturumEkraniniAc(); }
+    if (!kod) return sonucGoster('kirmizi', 'Geçersiz bilet', '');
 
     var r = C.yerelDegerlendir(kod, oturumId, durum.byKod, durum.yerel);
-    var oturumAdi = oturumAdiBul(oturumId);
-    if (r.renk === 'sari') {
-      return sonucGoster('sari', r.ad, oturumAdi + ' için zaten girmiş (' + C.saatMetni(r.oncekiZaman) + '). Tekrar sayılmadı.');
-    }
+    if (r.renk === 'sari') return sonucGoster('sari', 'Okutulmuş bilet', '');
 
     var okutma = { okutmaId: C.rastgeleId(), kod: kod, oturumId: oturumId,
                    gorevli: durum.giris.gorevli, zaman: new Date().toISOString() };
@@ -125,69 +119,137 @@
     durum.yerel.push({ okutmaId: okutma.okutmaId, kod: kod, oturumId: oturumId, zaman: okutma.zaman,
                        geriAlindi: false, renk: r.renk, ad: r.ad, kaynak: kaynak });
     yaz(A.YEREL, durum.yerel);
-    yaz(A.SON, okutma.okutmaId);
-    $('geriAlBtn').disabled = false;
 
-    if (r.renk === 'yesil') sonucGoster('yesil', r.ad, oturumAdi + ' girişi kaydedildi.');
-    else sonucGoster('kirmizi', 'Listede yok', 'Bu bilet telefondaki listede yok. Sunucuya soruluyor; isimle aramayı deneyin.');
+    if (r.renk === 'yesil') sonucGoster('yesil', 'Hoş geldiniz', r.ad);
+    else sonucGoster('kirmizi', 'Geçersiz bilet', '');
     gecmisiCiz();
     bekleyenGoster();
     senkron();
   }
 
-  function geriAl() {
-    var id = oku(A.SON, null);
+  function geriAl(id) {
     var g = durum.yerel.filter(function (x) { return x.okutmaId === id; })[0];
     if (!g || g.geriAlindi) return;
     g.geriAlindi = true;
     yaz(A.YEREL, durum.yerel);
     if (kuyruk.geriAl(id) === 'sunucuya_gonderilmis') yaz(A.GERI, oku(A.GERI, []).concat([id]));
-    depo.removeItem(A.SON);
-    $('geriAlBtn').disabled = true;
-    bildir((g.ad || 'Okutma') + ' için giriş geri alındı.');
+    bildir((g.ad || 'Okutma') + ' geri alındı.');
     gecmisiCiz();
+    bekleyenGoster();
     senkron();
   }
 
   // ---------- Kamera ----------
-  var video = $('video'), tuval = $('tuval'), ctx = tuval.getContext('2d', { willReadFrequently: true });
-  var sonTarama = 0;
+  var video = $('video'), tuval = $('tuval');
+  var ctx = tuval.getContext ? tuval.getContext('2d', { willReadFrequently: true }) : null;
+  var kamera = { acik: false, aciliyor: false, dongu: false, dedektor: null, mesgul: false, sonJsqr: 0, merkez: false };
 
   function kamerayiBaslat() {
+    if (kamera.acik || kamera.aciliyor) return;
     $('kameraHata').textContent = '';
+    $('kameraBtn').hidden = true;
     sesHazirla();
     ekraniAcikTut();
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then(function (akis) {
-        video.srcObject = akis;
-        return video.play();
-      })
-      .then(function () { $('kameraBtn').hidden = true; requestAnimationFrame(tara); })
-      .catch(function (h) {
-        $('kameraHata').textContent = h && h.name === 'NotAllowedError'
-          ? 'Kamera izni verilmedi. Safari: Ayarlar → Safari → Kamera → İzin Ver. Sonra sayfayı yenileyin.'
-          : 'Kamera açılamadı (' + (h && h.name || 'hata') + '). Sayfayı yenileyip tekrar deneyin.';
-      });
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return kameraHatasi({ name: 'NotSupportedError' });
+    kamera.aciliyor = true;
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+    }).then(function (akis) {
+      video.srcObject = akis;
+      surekliOdak(akis);
+      return Promise.all([video.play(), dedektorHazirla()]);
+    }).then(function (s) {
+      kamera.dedektor = s[1];
+      kamera.acik = true;
+      if (!kamera.dongu) { kamera.dongu = true; requestAnimationFrame(tara); }
+    }).catch(kameraHatasi)
+      .finally(function () { kamera.aciliyor = false; });
   }
 
-  function tara(simdi) {
+  function kameraHatasi(h) {
+    $('kameraBtn').hidden = false;
+    $('kameraHata').textContent = h && h.name === 'NotAllowedError'
+      ? 'Kamera izni yok. iPhone: Ayarlar → Safari → Kamera → İzin Ver.'
+      : h && h.name === 'NotSupportedError' ? 'Bu tarayıcı kamerayı açamıyor.'
+      : 'Kamera açılamadı.';
+  }
+
+  // Android Chrome'daki yerleşik okuyucu (çok daha hızlı); yoksa (iPhone) jsQR.
+  function dedektorHazirla() {
+    if (!('BarcodeDetector' in window)) return Promise.resolve(null);
+    return window.BarcodeDetector.getSupportedFormats().then(function (f) {
+      return f.indexOf('qr_code') >= 0 ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    }).catch(function () { return null; });
+  }
+
+  function surekliOdak(akis) {
+    try {
+      var iz = akis.getVideoTracks()[0];
+      var yet = iz.getCapabilities ? iz.getCapabilities() : {};
+      if (yet.focusMode && yet.focusMode.indexOf('continuous') >= 0) {
+        iz.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
+      }
+    } catch (e) { /* desteklenmiyor */ }
+  }
+
+  function taramaAktif() {
+    return kamera.acik && !$('anaEkran').hidden && !$('taramaEkrani').hidden && $('menu').hidden;
+  }
+
+  function tara() {
     requestAnimationFrame(tara);
-    if (simdi - sonTarama < 150 || video.readyState < 2 || !$('sonuc').hidden) return;
-    sonTarama = simdi;
-    var olcek = Math.min(1, 640 / video.videoWidth);
-    tuval.width = Math.round(video.videoWidth * olcek);
-    tuval.height = Math.round(video.videoHeight * olcek);
-    ctx.drawImage(video, 0, 0, tuval.width, tuval.height);
-    var kod = jsQR(ctx.getImageData(0, 0, tuval.width, tuval.height).data, tuval.width, tuval.height,
-      { inversionAttempts: 'dontInvert' });
-    if (kod && filtre.gecsinMi(kod.data, Date.now())) okut(C.kodAyikla(kod.data), 'kamera');
+    if (kamera.mesgul || video.readyState < 2 || !taramaAktif()) return;
+    if (kamera.dedektor) {
+      kamera.mesgul = true;
+      kamera.dedektor.detect(video).then(function (b) {
+        kodBulundu(b.length ? b[0].rawValue : null);
+      }).catch(function () { /* bir sonraki kare */ })
+        .finally(function () { kamera.mesgul = false; });
+      return;
+    }
+    var simdi = Date.now();
+    if (simdi - kamera.sonJsqr < 60 || !ctx) return;  // arayüz akıcı kalsın
+    kamera.sonJsqr = simdi;
+    kamera.merkez = !kamera.merkez;  // sırayla: ortadaki kare (bilet ortada tutulur) ve tüm kare
+    kodBulundu(kamera.merkez ? jsqrMerkez() : jsqrTum());
+  }
+
+  function jsqrCoz(sx, sy, sw, sh, dw, dh) {
+    tuval.width = dw; tuval.height = dh;
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, dw, dh);
+    var k = jsQR(ctx.getImageData(0, 0, dw, dh).data, dw, dh, { inversionAttempts: 'dontInvert' });
+    return k ? k.data : null;
+  }
+  function jsqrMerkez() {
+    var k = C.merkezKirpma(video.videoWidth, video.videoHeight, 520);
+    return jsqrCoz(k.sx, k.sy, k.kenar, k.kenar, k.cikti, k.cikti);
+  }
+  function jsqrTum() {
+    var w = video.videoWidth, h = video.videoHeight, o = Math.min(1, 800 / Math.max(w, h));
+    return jsqrCoz(0, 0, w, h, Math.round(w * o), Math.round(h * o));
+  }
+
+  function kodBulundu(metin) {
+    if (!C.taramaKarari(metin, !$('sonuc').hidden, durum.gosterilen, filtre, Date.now())) return;
+    durum.gosterilen = metin;
+    okut(C.kodAyikla(metin), 'kamera');
   }
 
   function ekraniAcikTut() {
     if ('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(function () {});
   }
+  // Uygulamadan çıkıp dönünce (özellikle iPhone) kamera akışı kapanmış olabilir: yeniden aç.
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && video.srcObject) ekraniAcikTut();
+    if (document.visibilityState !== 'visible' || !video.srcObject) return;
+    ekraniAcikTut();
+    var iz = video.srcObject.getVideoTracks()[0];
+    if (iz && iz.readyState === 'ended') {
+      kamera.acik = false;
+      video.srcObject = null;
+      if (!$('taramaEkrani').hidden && !$('anaEkran').hidden) kamerayiBaslat();
+    } else {
+      video.play().catch(function () {});
+    }
   });
 
   // ---------- Ses / titreşim ----------
@@ -205,18 +267,22 @@
     o.start(); o.stop(s.currentTime + (renk === 'yesil' ? 0.12 : 0.35));
   }
 
-  // ---------- Arayüz ----------
+  // ---------- Sonuç ve bildirim ----------
   var sonucZamanlayici = null;
-  function sonucGoster(renk, ad, metin) {
+  function sonucGoster(renk, baslik, ad) {
     var k = $('sonuc');
-    k.className = 'sonuc ' + renk;
-    $('sonucIsaret').innerHTML = ISARETLER[renk];
-    $('sonucAd').textContent = ad;
-    $('sonucMetin').textContent = metin;
+    k.className = 'sonuc ' + renk + (ad ? ' isimli' : '');
+    $('sonucBaslik').textContent = baslik;
+    $('sonucAd').textContent = ad || '';
     k.hidden = false;
+    durum.sonucAcilis = Date.now();
     bip(renk);
     clearTimeout(sonucZamanlayici);
-    sonucZamanlayici = setTimeout(function () { k.hidden = true; }, renk === 'yesil' ? 1500 : 2500);
+    sonucZamanlayici = setTimeout(sonucuKapat, SONUC_MS);
+  }
+  function sonucuKapat() {
+    clearTimeout(sonucZamanlayici);
+    $('sonuc').hidden = true;
   }
 
   var bildirimZamanlayici = null;
@@ -225,35 +291,61 @@
     b.textContent = metin;
     b.hidden = false;
     clearTimeout(bildirimZamanlayici);
-    bildirimZamanlayici = setTimeout(function () { b.hidden = true; }, 5000);
+    bildirimZamanlayici = setTimeout(function () { b.hidden = true; }, CIKIS_MS);
   }
 
   function baglantiGoster(var_) {
-    durum.cevrimici = var_;
-    var b = $('baglanti');
+    var b = $('baglanti'), metin = var_ ? 'Çevrimiçi' : 'Çevrimdışı';
     b.className = 'baglanti ' + (var_ ? 'cevrimici' : 'cevrimdisi');
-    b.textContent = var_ ? 'Çevrimiçi' : 'Çevrimdışı — okutmalar telefonda birikiyor';
+    b.setAttribute('aria-label', metin);
+    b.title = metin;
   }
 
+  function bekleyenSayisi() { return kuyruk.boyut() + oku(A.GERI, []).length; }
   function bekleyenGoster() {
-    var n = kuyruk.boyut() + oku(A.GERI, []).length;
+    var n = bekleyenSayisi();
     $('bekleyen').textContent = n ? n + ' okutma gönderilmeyi bekliyor' : '';
   }
 
+  // ---------- Ekranlar ----------
+  function ekranGoster(ad) {
+    $('girisEkrani').hidden = ad !== 'giris';
+    $('anaEkran').hidden = ad !== 'ana';
+    if (ad !== 'ana') menuyuKapat();
+  }
+
+  function anaEkraniAc() {
+    ekranGoster('ana');
+    if (durum.secili) taramaEkraniniAc();
+    else oturumEkraniniAc();
+  }
+
+  function oturumEkraniniAc() {
+    menuyuKapat();
+    $('oturumVazgec').hidden = !durum.secili;
+    $('oturumEkrani').hidden = false;
+    $('taramaEkrani').hidden = true;
+  }
+
+  function taramaEkraniniAc() {
+    $('oturumEkrani').hidden = true;
+    $('taramaEkrani').hidden = false;
+    kamerayiBaslat();
+  }
+
   function oturumlariDoldur() {
-    if (!oturumlar().some(function (o) { return o.id === durum.secili; })) durum.secili = '';
+    if (durum.secili && !oturumlar().some(function (o) { return o.id === durum.secili; })) {
+      durum.secili = '';
+      depo.removeItem(A.SECILI);
+      if (!$('anaEkran').hidden) oturumEkraniniAc();
+    }
     var ul = $('oturumListesi');
     ul.innerHTML = '';
-    oturumlar().forEach(function (o, i) {
+    oturumlar().forEach(function (o) {
       var li = document.createElement('li');
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'kart'; b.dataset.oturum = o.id;
-      b.setAttribute('role', 'radio');
-      b.style.setProperty('--renk', OTURUM_RENKLERI[i % OTURUM_RENKLERI.length]);
-      var no = document.createElement('span'); no.className = 'kart-no'; no.textContent = String(i + 1);
-      var ad = document.createElement('span'); ad.className = 'kart-ad'; ad.textContent = o.ad;
-      b.append(no, ad);
-      b.insertAdjacentHTML('beforeend', '<svg class="kart-isaret" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
+      b.textContent = o.ad;
       b.addEventListener('click', function () { oturumSecildi(o.id); });
       li.appendChild(b);
       ul.appendChild(li);
@@ -262,55 +354,57 @@
   }
 
   function oturumuGoster() {
-    var i = -1;
-    oturumlar().forEach(function (o, j) { if (o.id === durum.secili) i = j; });
-    var ad = i < 0 ? '' : oturumlar()[i].ad;
-    $('oturumBtn').classList.toggle('secilmedi', i < 0);
-    $('oturumAdi').textContent = ad || 'Oturum seçin';
-    $('kameraOturum').textContent = ad;
-    document.documentElement.style.setProperty('--oturum-renk', i < 0 ? '#E0364B' : OTURUM_RENKLERI[i % OTURUM_RENKLERI.length]);
-    document.documentElement.style.setProperty('--oturum-yazi', i < 0 ? '#FFFFFF' : '#0F1B33');
+    $('oturumAdi').textContent = oturumAdiBul(durum.secili);
     Array.prototype.forEach.call($('oturumListesi').querySelectorAll('.kart'), function (k) {
-      k.setAttribute('aria-checked', String(k.dataset.oturum === durum.secili));
+      k.setAttribute('aria-pressed', String(k.dataset.oturum === durum.secili));
     });
   }
 
   function oturumSecildi(id) {
-    var degisti = id !== durum.secili;
     durum.secili = id;
     yaz(A.SECILI, id);
     oturumuGoster();
-    paneliKapat();
-    if (degisti) bildir('Oturum: ' + oturumAdiBul(id) + '. Bundan sonraki okutmalar bu oturuma yazılır.');
+    taramaEkraniniAc();
   }
 
-  // Klavyeyle açılınca odak panele taşınır; dokunmatikte odak çerçevesi çıkmasın diye taşınmaz.
-  var panelKlavyeyle = false;
-  function paneliAc(e) {
-    $('oturumPaneli').hidden = false;
-    panelKlavyeyle = !e || e.detail === 0;
-    var hedef = $('oturumListesi').querySelector('[aria-checked="true"]') || $('oturumListesi').querySelector('.kart');
-    if (hedef && panelKlavyeyle) hedef.focus();
+  // ---------- Menü ----------
+  function menuyuAc() {
+    $('menu').hidden = false;
+    $('menuBtn').setAttribute('aria-expanded', 'true');
+    gecmisiCiz();
+    bekleyenGoster();
   }
-
-  function paneliKapat() {
-    if ($('oturumPaneli').hidden) return;
-    $('oturumPaneli').hidden = true;
-    if (panelKlavyeyle) $('oturumBtn').focus();
+  function menuyuKapat() {
+    if ($('menu').hidden) return;
+    $('menu').hidden = true;
+    $('menuBtn').setAttribute('aria-expanded', 'false');
+  }
+  function sekmeSec(ad) {
+    var ara = ad === 'ara';
+    $('sekmeAra').setAttribute('aria-selected', String(ara));
+    $('sekmeGecmis').setAttribute('aria-selected', String(!ara));
+    $('panelAra').hidden = !ara;
+    $('panelGecmis').hidden = ara;
   }
 
   function gecmisiCiz() {
     var ul = $('gecmis');
     ul.innerHTML = '';
-    var renk = { yesil: '#1E9E5A', kirmizi: '#D62839' };
-    durum.yerel.slice(-5).reverse().forEach(function (g) {
+    durum.yerel.slice(-20).reverse().forEach(function (g) {
       var li = document.createElement('li');
+      li.className = g.geriAlindi ? 'geri' : g.renk;
       var nokta = document.createElement('span'); nokta.className = 'nokta';
-      nokta.style.background = g.geriAlindi ? '#A9B4CC' : renk[g.renk] || '#A9B4CC';
-      var ad = document.createElement('span'); ad.className = 'ad';
-      ad.textContent = (g.ad || 'Listede yok') + (g.geriAlindi ? ' (geri alındı)' : '');
-      var saat = document.createElement('span'); saat.className = 'saat'; saat.textContent = C.saatMetni(g.zaman);
-      li.append(nokta, ad, saat);
+      var metin = document.createElement('span'); metin.className = 'satir-metin';
+      var ad = document.createElement('span'); ad.className = 'ad'; ad.textContent = g.ad || 'Geçersiz bilet';
+      var alt = document.createElement('span'); alt.className = 'alt';
+      alt.textContent = oturumAdiBul(g.oturumId) + ', ' + C.saatMetni(g.zaman) + (g.geriAlindi ? ' (geri alındı)' : '');
+      metin.append(ad, alt);
+      li.append(nokta, metin);
+      if (!g.geriAlindi) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'kucuk-btn'; b.textContent = 'Geri al';
+        b.addEventListener('click', function () { geriAl(g.okutmaId); });
+        li.appendChild(b);
+      }
       ul.appendChild(li);
     });
   }
@@ -321,16 +415,17 @@
     C.adAra(durum.liste ? durum.liste.liste : [], $('araKutusu').value, 6).forEach(function (k) {
       var li = document.createElement('li');
       var ad = document.createElement('span'); ad.className = 'ad'; ad.textContent = k.ad;
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Giriş yap';
-      b.onclick = function () { okut(k.kod, 'isim'); $('araKutusu').value = ''; aramaCiz(); };
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'kucuk-btn'; b.textContent = 'Giriş yap';
+      b.addEventListener('click', function () {
+        $('araKutusu').value = '';
+        aramaCiz();
+        menuyuKapat();
+        durum.gosterilen = null;
+        okut(k.kod, 'isim');
+      });
       li.append(ad, b);
       ul.appendChild(li);
     });
-  }
-
-  function ekranGoster(ad) {
-    $('girisEkrani').hidden = ad !== 'giris';
-    $('anaEkran').hidden = ad !== 'ana';
   }
 
   // ---------- Olaylar ----------
@@ -342,7 +437,7 @@
     api({ islem: 'login', pin: pin }).then(function (c) {
       if (!c.ok) {
         $('girisHata').textContent = c.hata === 'PIN' ? 'PIN yanlış.'
-          : c.hata === 'COK_DENEME' ? 'Çok fazla yanlış deneme. Bir dakika bekleyip tekrar deneyin.'
+          : c.hata === 'COK_DENEME' ? 'Çok fazla yanlış deneme. Bir dakika bekleyin.'
           : 'Sunucu hatası: ' + (c.mesaj || c.hata);
         return;
       }
@@ -350,28 +445,39 @@
       yaz(A.OTURUM, durum.giris);
       listeyiKaydet(c);
       $('pin').value = '';
-      ekranGoster('ana');
+      anaEkraniAc();
       senkron();
     }, function () {
-      $('girisHata').textContent = 'Sunucuya ulaşılamadı. İnternet bağlantısını kontrol edip tekrar deneyin.';
+      $('girisHata').textContent = 'Sunucuya ulaşılamadı. İnterneti kontrol edin.';
     }).finally(function () { $('girisBtn').disabled = false; });
   });
 
-  $('oturumBtn').addEventListener('click', paneliAc);
-  $('oturumArka').addEventListener('click', paneliKapat);
-  $('panelKapat').addEventListener('click', paneliKapat);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') paneliKapat(); });
+  $('oturumBtn').addEventListener('click', oturumEkraniniAc);
+  $('oturumVazgec').addEventListener('click', taramaEkraniniAc);
   $('kameraBtn').addEventListener('click', kamerayiBaslat);
-  $('geriAlBtn').addEventListener('click', geriAl);
+  $('menuBtn').addEventListener('click', function () { if ($('menu').hidden) menuyuAc(); else menuyuKapat(); });
+  $('menuArka').addEventListener('click', menuyuKapat);
+  $('sekmeAra').addEventListener('click', function () { sekmeSec('ara'); });
+  $('sekmeGecmis').addEventListener('click', function () { sekmeSec('gecmis'); });
   $('araKutusu').addEventListener('input', aramaCiz);
-  $('sonuc').addEventListener('click', function () { $('sonuc').hidden = true; });
+  $('sonuc').addEventListener('click', function () {
+    if (Date.now() - durum.sonucAcilis < KILIT_MS) return;
+    sonucuKapat();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('menu').hidden) menuyuKapat();
+    else if (!$('oturumEkrani').hidden && durum.secili) taramaEkraniniAc();
+  });
+  document.addEventListener('pointerdown', sesHazirla);  // ses ilk dokunuşla açılır (tarayıcı kuralı)
 
-  var cikisOnay = 0;
+  var cikisIstegi = 0;
   $('cikisBtn').addEventListener('click', function () {
-    var n = kuyruk.boyut() + oku(A.GERI, []).length;
-    if (n && Date.now() - cikisOnay > 5000) {
-      cikisOnay = Date.now();
-      bildir(n + ' okutma henüz gönderilmedi. Çıkarsanız bu kayıtlar kaybolur. Yine de çıkmak için 5 sn içinde tekrar dokunun.');
+    var n = bekleyenSayisi();
+    if (Date.now() - cikisIstegi > CIKIS_MS) {
+      cikisIstegi = Date.now();
+      bildir(n ? n + ' okutma henüz gönderilmedi; çıkarsanız kaybolur. Çıkmak için tekrar dokunun.'
+               : 'Çıkmak için tekrar dokunun.');
       return;
     }
     Object.keys(A).forEach(function (k) { depo.removeItem(A[k]); });
@@ -386,10 +492,8 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   if (durum.liste) listeyiKaydet(durum.liste);
   if (durum.giris && durum.liste) {
-    ekranGoster('ana');
     baglantiGoster(navigator.onLine);
-    $('geriAlBtn').disabled = !oku(A.SON, null);
-    gecmisiCiz();
+    anaEkraniAc();
     listeyiYenile();
   } else {
     ekranGoster('giris');
