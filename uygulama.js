@@ -55,8 +55,12 @@
     yaz(A.ICERIDE, durum.iceride);
   }
 
+  // Bir önceki yenileme biter bitmez, başlangıcından en erken OZET_MS sonra (sunucu cevabı ~3 sn sürüyor).
+  var sonOzetBaslangici = 0;
   function ozetiYenile() {
     if (!durum.giris || durum.gonderiliyor || kuyruk.boyut() || oku(A.GERI, []).length) return;
+    if (Date.now() - sonOzetBaslangici < OZET_MS) return;
+    sonOzetBaslangici = Date.now();
     durum.gonderiliyor = true;
     api({ islem: 'durum', pin: durum.giris.pin, surum: durum.surum }).then(function (c) {
       if (c.ok) sunucuOzeti(c);
@@ -529,5 +533,5 @@
   bekleyenGoster();
   setInterval(senkron, 3000);
   setInterval(listeyiYenile, 120000);
-  setInterval(ozetiYenile, OZET_MS);
+  setInterval(ozetiYenile, Math.min(500, OZET_MS));
 })();
