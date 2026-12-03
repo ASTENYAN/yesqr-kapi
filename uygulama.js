@@ -8,6 +8,7 @@
   var KILIT_MS = AYAR.DOKUNMA_KILIDI_MS === undefined ? 300 : AYAR.DOKUNMA_KILIDI_MS;  // önceki ekranı kapatan dokunuş yenisini kapatmasın
   var CIKIS_MS = 4000;                                  // çıkış için ikinci dokunuş süresi
   var OZET_MS = AYAR.OZET_MS || 2500;                   // boştayken diğer kapıların girişlerini tazeleme aralığı
+  var LISTE_MS = AYAR.LISTE_MS || 45000;                // katılımcı listesi tazeleme: kapıda satılan biletler ~1 dk'da tanınır
   var depo = window.localStorage;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -548,6 +549,6 @@
   }
   bekleyenGoster();
   setInterval(senkron, 3000);
-  setInterval(listeyiYenile, 120000);
+  setInterval(listeyiYenile, LISTE_MS);
   setInterval(ozetiYenile, Math.min(500, OZET_MS));
 })();
