@@ -142,8 +142,11 @@
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   }
 
+  // Biletlerde QR mor kutuda beyaz (ters renk): önce ters, olmazsa düz (deneme QR'ları) okunur.
+  var JSQR_SECENEK = { inversionAttempts: 'invertFirst' };
+
   var Cekirdek = {
-    kodAyikla: kodAyikla, adAnahtari: adAnahtari, adAra: adAra, yerelDegerlendir: yerelDegerlendir, ozetiTemizle: ozetiTemizle,
+    JSQR_SECENEK: JSQR_SECENEK, kodAyikla: kodAyikla, adAnahtari: adAnahtari, adAra: adAra, yerelDegerlendir: yerelDegerlendir, ozetiTemizle: ozetiTemizle,
     TekrarFiltresi: TekrarFiltresi, taramaKarari: taramaKarari, merkezKirpma: merkezKirpma, Kuyruk: Kuyruk, saatMetni: saatMetni, rastgeleId: rastgeleId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Cekirdek;

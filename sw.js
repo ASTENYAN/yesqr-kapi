@@ -1,9 +1,9 @@
 // Çevrimdışı açılış: sayfa dosyaları önbellekte tutulur. Önce ağ (tarayıcının HTTP önbelleği atlanarak
 // sunucuya sorulur, böylece eski/yeni dosyalar karışmaz), ağ yoksa önbellek. Apps Script istekleri hiç önbelleğe alınmaz.
 // index.html'deki ?v= sürümü ile buradaki SURUM birlikte artırılır.
-var SURUM = 'yesqr-v9';
-var DOSYALAR = ['./', 'index.html', 'stil.css?v=9', 'ayar.js?v=9', 'cekirdek.js?v=9', 'uygulama.js?v=9', 'vendor/jsQR.js?v=9',
-                'logo.png?v=9'];
+var SURUM = 'yesqr-v10';
+var DOSYALAR = ['./', 'index.html', 'stil.css?v=10', 'ayar.js?v=10', 'cekirdek.js?v=10', 'uygulama.js?v=10', 'vendor/jsQR.js?v=10',
+                'logo.png?v=10'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(SURUM).then(function (c) {

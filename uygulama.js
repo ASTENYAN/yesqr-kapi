@@ -172,7 +172,11 @@
   // ---------- Kamera ----------
   var video = $('video'), tuval = $('tuval');
   var ctx = tuval.getContext ? tuval.getContext('2d', { willReadFrequently: true }) : null;
-  var kamera = { acik: false, aciliyor: false, dongu: false, dedektor: null, mesgul: false, sonDeneme: 0, merkez: false };
+  var kamera = { acik: false, aciliyor: false, dongu: false, dedektor: null, mesgul: false, sonDeneme: 0, merkez: false, ters: false };
+  // Yerleşik okuyucu ters renkli QR'ı (biletlerde mor kutuda beyaz) okumayabilir: ona renkleri çevrilmiş kare de verilir.
+  var tersTuval = document.createElement('canvas');
+  var tersCtx = tersTuval.getContext ? tersTuval.getContext('2d') : null;
+  if (tersCtx && !('filter' in tersCtx)) tersCtx = null;
 
   function kamerayiBaslat() {
     if (kamera.acik || kamera.aciliyor) return;
@@ -233,8 +237,10 @@
     if (simdi - kamera.sonDeneme < 80) return;  // saniyede ~12 deneme: hızlı ama telefonu ısıtmaz
     kamera.sonDeneme = simdi;
     if (kamera.dedektor) {
+      kamera.ters = !kamera.ters;  // sırayla: renkleri çevrilmiş kare ve olduğu gibi kare
+      var kaynak = (kamera.ters && tersKare()) || video;
       kamera.mesgul = true;
-      kamera.dedektor.detect(video).then(function (b) {
+      kamera.dedektor.detect(kaynak).then(function (b) {
         kodBulundu(b.length ? b[0].rawValue : null);
       }).catch(function () { /* bir sonraki kare */ })
         .finally(function () { kamera.mesgul = false; });
@@ -245,10 +251,20 @@
     kodBulundu(kamera.merkez ? jsqrMerkez() : jsqrTum());
   }
 
+  function tersKare() {
+    if (!tersCtx || !video.videoWidth) return null;
+    var w = video.videoWidth, h = video.videoHeight, o = Math.min(1, 960 / Math.max(w, h));
+    var dw = Math.round(w * o), dh = Math.round(h * o);
+    if (tersTuval.width !== dw || tersTuval.height !== dh) { tersTuval.width = dw; tersTuval.height = dh; }
+    tersCtx.filter = 'invert(1)';  // boyut değişince bağlam sıfırlanır: her karede yeniden
+    tersCtx.drawImage(video, 0, 0, dw, dh);
+    return tersTuval;
+  }
+
   function jsqrCoz(sx, sy, sw, sh, dw, dh) {
     tuval.width = dw; tuval.height = dh;
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, dw, dh);
-    var k = jsQR(ctx.getImageData(0, 0, dw, dh).data, dw, dh, { inversionAttempts: 'dontInvert' });
+    var k = jsQR(ctx.getImageData(0, 0, dw, dh).data, dw, dh, C.JSQR_SECENEK);
     return k ? k.data : null;
   }
   function jsqrMerkez() {
